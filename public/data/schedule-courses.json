@@ -179,6 +179,23 @@
       "shared": "考试 14:00-16:00（2026级理工科全日制学术学位硕士生）"
     },
     {
+      "name": "【考试】高等工程数学",
+      "id": "EXAM-MATH-20270109-cs",
+      "teacher": "",
+      "location": "待定",
+      "weeks": "19",
+      "weekdayType": "all",
+      "startPeriod": 1,
+      "endPeriod": 3,
+      "weekday": 6,
+      "credits": 0,
+      "hours": 0,
+      "category": "专业必修课",
+      "color": "#1565c0",
+      "major": "cs-master",
+      "shared": "考试 8:30-10:30（2 小时）"
+    },
+    {
       "name": "学术论文写作",
       "id": "XZB027083900001",
       "teacher": "许胜民、马金花",
@@ -488,6 +505,23 @@
       "shared": "考试 8:30-10:30（2026级全日制学术学位硕士生）"
     },
     {
+      "name": "【考试】高等工程数学",
+      "id": "EXAM-MATH-20270109-se",
+      "teacher": "",
+      "location": "待定",
+      "weeks": "19",
+      "weekdayType": "all",
+      "startPeriod": 1,
+      "endPeriod": 3,
+      "weekday": 6,
+      "credits": 0,
+      "hours": 0,
+      "category": "专业必修课",
+      "color": "#1565c0",
+      "major": "se-master",
+      "shared": "考试 8:30-10:30（2 小时）"
+    },
+    {
       "name": "机器学习",
       "id": "ZSZB027085410005",
       "teacher": "陈丽萍",
@@ -633,6 +667,23 @@
       "shared": "考试 8:30-10:30（2026级全日制学术学位硕士生）"
     },
     {
+      "name": "【考试】高等工程数学",
+      "id": "EXAM-MATH-20270109-ai",
+      "teacher": "",
+      "location": "待定",
+      "weeks": "19",
+      "weekdayType": "all",
+      "startPeriod": 1,
+      "endPeriod": 3,
+      "weekday": 6,
+      "credits": 0,
+      "hours": 0,
+      "category": "专业必修课",
+      "color": "#1565c0",
+      "major": "ai-master",
+      "shared": "考试 8:30-10:30（2 小时）"
+    },
+    {
       "name": "论文写作指导",
       "id": "ZSZB027085412301",
       "teacher": "许胜民、马金花",
@@ -714,7 +765,7 @@
       "shared": "考试 8:30-10:30（2026级全日制学术学位硕士生）"
     }
   ],
-  "version": "61a5c2139d",
+  "version": "fe129a009d",
   "semester": "2026-2027学年第一学期",
-  "updatedAt": "2026-11-24T03:48:55.452Z"
+  "updatedAt": "2026-12-19T06:22:57.440Z"
 }

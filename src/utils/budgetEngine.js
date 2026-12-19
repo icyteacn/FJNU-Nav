@@ -409,7 +409,7 @@ export function calibrate(records, { now = new Date(), minMonths = 3 } = {}) {
   const curSeries = series.find((s) => s.key === cur)
   const current = curSeries ? projectMonth(curSeries.exp, now) : null
 
-  const confidence = assessConfidence({ completed, series, totals, minMonths })
+  const confidence = assessConfidence({ completed, series, totals, minMonths, now })
 
   return {
     ok: completed.length > 0,
@@ -431,7 +431,7 @@ export function calibrate(records, { now = new Date(), minMonths = 3 } = {}) {
 }
 
 /** 置信度评估：样本月数、波动性、记录密度三项加权，输出 low/medium/high。 */
-export function assessConfidence({ completed = [], series = [], totals = [], minMonths = 3 } = {}) {
+export function assessConfidence({ completed = [], series = [], totals = [], minMonths = 3, now = new Date() } = {}) {
   const reasons = []
   const n = completed.length
   let score = 0
@@ -456,7 +456,7 @@ export function assessConfidence({ completed = [], series = [], totals = [], min
   else if (days >= 8) score += 10
   else { score += 3; reasons.push('sparse-records') }
 
-  const inProgress = series.some((s) => s.key > currentMonth())
+  const inProgress = series.some((s) => s.key > currentMonth(now))
   if (inProgress) reasons.push('has-future-records')
 
   const level = score >= 75 ? 'high' : score >= 45 ? 'medium' : 'low'

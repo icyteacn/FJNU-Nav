@@ -130,14 +130,14 @@ export const COURSES = [
   // 期末考试（以课程形式占位；credits/hours 为 0，不计入课程学分）
   {
     name: '【考试】英语B类班', id: 'EXAM-ENGB-20270103-cs', teacher: '',
-    location: '旗山校区笃行楼',
+    location: '笃行1-418 07考场',
     weeks: '18', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 7,
     credits: 0, hours: 0, category: '公共必修课', color: '#c62828', major: 'cs-master',
     shared: '考试 8:30-10:30（2026级全日制学术学位硕士生）',
   },
   {
     name: '【考试】当代科技', id: 'EXAM-TECH-20270108-cs', teacher: '',
-    location: '旗山校区立诚楼',
+    location: '立诚1-215 当代科技06考场',
     weeks: '19', weekdayType: 'all', startPeriod: 5, endPeriod: 7, weekday: 5,
     credits: 0, hours: 0, category: '公共选修课', color: '#ad1457', major: 'cs-master',
     shared: '考试 14:00-16:00（2026级理工科全日制学术学位硕士生）',
@@ -173,14 +173,14 @@ export const COURSES = [
   },
   {
     name: '【考试】英语B类班', id: 'EXAM-ENGB-20270103-cyber', teacher: '',
-    location: '旗山校区笃行楼',
+    location: '笃行1-418 07考场',
     weeks: '18', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 7,
     credits: 0, hours: 0, category: '公共必修课', color: '#c62828', major: 'cyber-master',
     shared: '考试 8:30-10:30（2026级全日制学术学位硕士生）',
   },
   {
     name: '【考试】当代科技', id: 'EXAM-TECH-20270108-cyber', teacher: '',
-    location: '旗山校区立诚楼',
+    location: '立诚1-215 当代科技06考场',
     weeks: '19', weekdayType: 'all', startPeriod: 5, endPeriod: 7, weekday: 5,
     credits: 0, hours: 0, category: '公共选修课', color: '#ad1457', major: 'cyber-master',
     shared: '考试 14:00-16:00（2026级理工科全日制学术学位硕士生）',
@@ -251,7 +251,7 @@ export const COURSES = [
   },
   {
     name: '【考试】英语B类班', id: 'EXAM-ENGB-20270103-se', teacher: '',
-    location: '旗山校区笃行楼',
+    location: '笃行1-418 07考场',
     weeks: '18', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 7,
     credits: 0, hours: 0, category: '公共必修课', color: '#c62828', major: 'se-master',
     shared: '考试 8:30-10:30（2026级全日制学术学位硕士生）',
@@ -307,7 +307,7 @@ export const COURSES = [
   },
   {
     name: '【考试】英语B类班', id: 'EXAM-ENGB-20270103-ai', teacher: '',
-    location: '旗山校区笃行楼',
+    location: '笃行1-418 07考场',
     weeks: '18', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 7,
     credits: 0, hours: 0, category: '公共必修课', color: '#c62828', major: 'ai-master',
     shared: '考试 8:30-10:30（2026级全日制学术学位硕士生）',
@@ -343,7 +343,7 @@ export const COURSES = [
   },
   {
     name: '【考试】英语B类班', id: 'EXAM-ENGB-20270103-nis', teacher: '',
-    location: '旗山校区笃行楼',
+    location: '笃行1-418 07考场',
     weeks: '18', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 7,
     credits: 0, hours: 0, category: '公共必修课', color: '#c62828', major: 'nis-master',
     shared: '考试 8:30-10:30（2026级全日制学术学位硕士生）',

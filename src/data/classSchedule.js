@@ -145,9 +145,9 @@ export const COURSES = [
   {
     name: '【考试】高等工程数学', id: 'EXAM-MATH-20270109-cs', teacher: '',
     location: '待定',
-    weeks: '19', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 6,
+    weeks: '19', weekdayType: 'all', startPeriod: 9, endPeriod: 11, weekday: 6,
     credits: 0, hours: 0, category: '专业必修课', color: '#1565c0', major: 'cs-master',
-    shared: '考试 8:30-10:30（2 小时）',
+    shared: '考试 18:30-20:30（2 小时）',
   },
 
   // ===== 网络空间安全（学术硕士）=====
@@ -259,9 +259,9 @@ export const COURSES = [
   {
     name: '【考试】高等工程数学', id: 'EXAM-MATH-20270109-se', teacher: '',
     location: '待定',
-    weeks: '19', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 6,
+    weeks: '19', weekdayType: 'all', startPeriod: 9, endPeriod: 11, weekday: 6,
     credits: 0, hours: 0, category: '专业必修课', color: '#1565c0', major: 'se-master',
-    shared: '考试 8:30-10:30（2 小时）',
+    shared: '考试 18:30-20:30（2 小时）',
   },
 
   // ===== 人工智能（专业硕士）=====
@@ -315,9 +315,9 @@ export const COURSES = [
   {
     name: '【考试】高等工程数学', id: 'EXAM-MATH-20270109-ai', teacher: '',
     location: '待定',
-    weeks: '19', weekdayType: 'all', startPeriod: 1, endPeriod: 3, weekday: 6,
+    weeks: '19', weekdayType: 'all', startPeriod: 9, endPeriod: 11, weekday: 6,
     credits: 0, hours: 0, category: '专业必修课', color: '#1565c0', major: 'ai-master',
-    shared: '考试 8:30-10:30（2 小时）',
+    shared: '考试 18:30-20:30（2 小时）',
   },
 
   // ===== 网络与信息安全（专业硕士）=====

@@ -185,15 +185,15 @@
       "location": "待定",
       "weeks": "19",
       "weekdayType": "all",
-      "startPeriod": 1,
-      "endPeriod": 3,
+      "startPeriod": 9,
+      "endPeriod": 11,
       "weekday": 6,
       "credits": 0,
       "hours": 0,
       "category": "专业必修课",
       "color": "#1565c0",
       "major": "cs-master",
-      "shared": "考试 8:30-10:30（2 小时）"
+      "shared": "考试 18:30-20:30（2 小时）"
     },
     {
       "name": "学术论文写作",
@@ -511,15 +511,15 @@
       "location": "待定",
       "weeks": "19",
       "weekdayType": "all",
-      "startPeriod": 1,
-      "endPeriod": 3,
+      "startPeriod": 9,
+      "endPeriod": 11,
       "weekday": 6,
       "credits": 0,
       "hours": 0,
       "category": "专业必修课",
       "color": "#1565c0",
       "major": "se-master",
-      "shared": "考试 8:30-10:30（2 小时）"
+      "shared": "考试 18:30-20:30（2 小时）"
     },
     {
       "name": "机器学习",
@@ -673,15 +673,15 @@
       "location": "待定",
       "weeks": "19",
       "weekdayType": "all",
-      "startPeriod": 1,
-      "endPeriod": 3,
+      "startPeriod": 9,
+      "endPeriod": 11,
       "weekday": 6,
       "credits": 0,
       "hours": 0,
       "category": "专业必修课",
       "color": "#1565c0",
       "major": "ai-master",
-      "shared": "考试 8:30-10:30（2 小时）"
+      "shared": "考试 18:30-20:30（2 小时）"
     },
     {
       "name": "论文写作指导",
@@ -765,7 +765,7 @@
       "shared": "考试 8:30-10:30（2026级全日制学术学位硕士生）"
     }
   ],
-  "version": "d6eba02f08",
+  "version": "d9b921e920",
   "semester": "2026-2027学年第一学期",
-  "updatedAt": "2026-12-25T09:33:47.877Z"
+  "updatedAt": "2026-12-26T00:37:34.153Z"
 }

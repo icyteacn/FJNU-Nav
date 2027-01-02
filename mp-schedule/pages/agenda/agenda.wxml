@@ -2,7 +2,7 @@
 <view class="page safe-bottom {{dark ? 'dark' : ''}} {{mono ? 'mono' : ''}}">
   <view class="ag-head">
     <view class="ag-title">📅 日程提醒</view>
-    <view class="ag-sub mut">未来 14 天 · {{majorLabel}}</view>
+    <view class="ag-sub mut">未来 14 天 · {{majorLabel}}<text wx:if="{{semLabel}}"> · {{semLabel}}</text></view>
   </view>
   <view class="src mut" wx:if="{{source==='cache'}}">⚠ 离线缓存数据</view>
 

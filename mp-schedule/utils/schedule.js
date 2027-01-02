@@ -58,28 +58,75 @@ function startMin(data, p) {
   return h * 60 + (m || 0);
 }
 
-// 下节课：从今日起向后最多找 8 天，取第一门尚未开始的课
-function nextCourse(data, major, now = new Date()) {
-  const wd0 = now.getDay() === 0 ? 7 : now.getDay();
-  const wk0 = currentWeek(data.semesterStart, now);
+// 第 p 节下课时间（periodTimes 为 "08:20-09:05"，兜底开课 +45 分钟）
+function endMinOf(data, p) {
+  const t = (data && data.periodTimes || {})[p];
+  const parts = t ? String(t).split(/[-—~]/) : [];
+  if (parts.length > 1) {
+    const [h, m] = parts[1].trim().split(':').map(Number);
+    if (!isNaN(h)) return h * 60 + (m || 0);
+  }
+  return startMin(data, p) + 45;
+}
+
+// 下节课：从今日起向后最多找 maxDays 天，走 dayCourses 口径（含停课/调走/调入）
+function nextCourse(data, major, now = new Date(), maxDays = 8) {
   const curMin = now.getHours() * 60 + now.getMinutes();
-  for (let off = 0; off < 8; off++) {
-    const wd = ((wd0 - 1 + off) % 7) + 1;
-    const _dd = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), off);
-    const _dt = dayType(data, fmtDate(_dd));
-    if (_dt && _dt.type === 'holiday') continue; // 节假日停课，跳过整天
-    const _eff = (_dt && _dt.scheduleWeekday) ? _dt.scheduleWeekday : wd;
-    const wk = wk0 + Math.floor((wd0 - 1 + off) / 7);
-    const list = (data.courses || [])
-      .filter(c => c.major === major && courseOnDay(c, wk, _eff))
-      .sort((a, b) => a.startPeriod - b.startPeriod);
-    for (const c of list) {
-      if (off === 0 && startMin(data, c.startPeriod) <= curMin) continue;
-      const date = addDays(new Date(now.getFullYear(), now.getMonth(), now.getDate()), off);
-      return { course: c, week: wk, weekday: wd, date, inDays: off, startMin: startMin(data, c.startPeriod) };
+  const today0 = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  for (let off = 0; off < maxDays; off++) {
+    const date = addDays(today0, off);
+    const wd = date.getDay() === 0 ? 7 : date.getDay();
+    const wk = currentWeek(data.semesterStart, date);
+    const res = dayCourses(data, major, wk, wd, mondayOf(date));
+    if (res.holiday) continue;
+    const list = (res.cells || []).filter(x => x.kind !== 'moved').sort((a, b) => a.start - b.start);
+    for (const cell of list) {
+      if (off === 0 && startMin(data, cell.start) <= curMin) continue;
+      const c = cell.kind === 'incoming'
+        ? { ...cell.course, location: (cell.adj && cell.adj.destLocation) || cell.course.location }
+        : cell.course;
+      return { course: c, week: wk, weekday: wd, date, inDays: off, startMin: startMin(data, cell.start) };
     }
   }
   return null;
+}
+
+/**
+ * 当前时间轴在今日列里的纵坐标（px）。
+ * 规则：课中按上一节结束到下一节开始的区间内线性插值；
+ * 课间/午休停在上一节底部（不会在空档里漂移）；08:00 前 20 分钟显示在顶部；
+ * 22:00 后隐藏。返回 y（已留出胶囊半径避免被网格裁切），或 null 表示不显示。
+ */
+function timelineY(data, nowMin, cellH) {
+  const PERIODS = 12;
+  const starts = [], ends = [];
+  for (let p = 1; p <= PERIODS; p++) {
+    starts.push(startMin(data, p));
+    ends.push(endMinOf(data, p));
+  }
+  if (nowMin < starts[0] - 20 || nowMin > ends[PERIODS - 1]) return null;
+  let y = 0;
+  if (nowMin <= starts[0]) {
+    y = 0;
+  } else if (nowMin >= ends[PERIODS - 1]) {
+    y = PERIODS * cellH;
+  } else {
+    for (let i = 0; i < PERIODS; i++) {
+      const s = starts[i], e = ends[i];
+      if (nowMin >= s && nowMin < e) {
+        y = i * cellH + ((nowMin - s) / Math.max(1, e - s)) * cellH;
+        break;
+      }
+      const nextS = i < PERIODS - 1 ? starts[i + 1] : e + 1;
+      if (nowMin >= e && nowMin < nextS) {
+        y = (i + 1) * cellH;
+        break;
+      }
+    }
+  }
+  y = Math.max(0, Math.min(PERIODS * cellH, y));
+  const pad = Math.min(10, cellH / 2);
+  return Math.max(pad, Math.min(PERIODS * cellH - pad, y));
 }
 
 // 近 14 天的日程事件（校运会/补课等），防御字段差异
@@ -150,10 +197,9 @@ function periodStatus(data, start, end, isToday) {
   if (!isToday) return '';
   const now = new Date();
   const nowMin = now.getHours() * 60 + now.getMinutes();
-  const s = startMin(data, start), e = startMin(data, end) + 50; // 近似下课=本节上课+50min
-  const endMin = (() => { const t = (data.periodEndTimes || {})[end]; if (t) { const [h, m] = t.split(':').map(Number); return h * 60 + m; } return e; })();
-  if (nowMin >= s && nowMin < endMin) return 'live';
-  if (nowMin >= endMin) return 'done';
+  const s = startMin(data, start), e = endMinOf(data, end);
+  if (nowMin >= s && nowMin < e) return 'live';
+  if (nowMin >= e) return 'done';
   return 'later';
 }
 
@@ -180,4 +226,4 @@ function categories(data, major) {
   return ['全部', ...s];
 }
 
-module.exports = { parseWeeks, inWeek, currentWeek, courseOnDay, weekCourses, fmtDate, mondayOf, addDays, WEEK_CN, PERIOD_START, startMin, nextCourse, upcomingEvents, searchCourses, categories, dayType, allAdjustments, dayCourses, periodStatus };
+module.exports = { parseWeeks, inWeek, currentWeek, courseOnDay, weekCourses, fmtDate, mondayOf, addDays, WEEK_CN, PERIOD_START, startMin, endMinOf, nextCourse, timelineY, upcomingEvents, searchCourses, categories, dayType, allAdjustments, dayCourses, periodStatus };

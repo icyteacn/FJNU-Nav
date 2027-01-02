@@ -50,6 +50,8 @@ jobs:
           node scripts/audit-refs.mjs
       - name: 小程序样式门禁（wxss 非空 + class 有定义）
         run: node scripts/check-mp-styles.mjs
+      - name: 小程序逻辑门禁（学期切换/本地覆盖/时间轴）
+        run: node scripts/check-mp-schedule.mjs
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

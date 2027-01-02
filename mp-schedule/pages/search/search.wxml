@@ -1,5 +1,8 @@
 <!-- 文件路径: /fjnu-nav/mp-schedule/pages/search/search.wxml -->
-<view class="page">
+<view class="page {{dark ? 'dark' : ''}}">
+  <view class="shead">
+    <view class="s-meta">{{majorLabel}}<text wx:if="{{semLabel}}"> · {{semLabel}}</text></view>
+  </view>
   <view class="sbox">
     <input class="sinput" value="{{kw}}" bindinput="onKw" placeholder="课程名 / 教师 / 教室" confirm-type="search" bindconfirm="doSearch" auto-focus />
     <view class="sbtn" bindtap="doSearch">搜索</view>
@@ -22,5 +25,5 @@
       <text class="i-wk">{{item.weekS}}</text>
     </view>
   </view>
-  <view wx:if="{{!searched}}" class="mut hint">输入关键词回车搜索（当前专业范围内）</view>
+  <view wx:if="{{!searched}}" class="mut hint">输入关键词回车搜索（当前专业 / 当前学期，含本地修改）</view>
 </view>

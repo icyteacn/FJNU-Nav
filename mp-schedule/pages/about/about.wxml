@@ -4,13 +4,14 @@
     <view class="logo">📚</view>
     <view class="name">福star课表</view>
     <view class="mut">独立版 · 数据与福star导航网站同步</view>
+    <view wx:if="{{semText}}" class="sem-chip">{{semText}}</view>
   </view>
 
   <view class="card">
     <view class="sec-title">课表设置</view>
     <view class="row-item">
       <text>🎓 默认专业</text>
-      <picker mode="selector" range="{{majors}}" range-key="label" value="{{majorIdx}}" bindchange="onMajor">
+      <picker mode="selector" range="{{majors}}" range-key="short" value="{{majorIdx}}" bindchange="onMajor">
         <text class="mut">{{majorLabel}} ▾</text>
       </picker>
     </view>
@@ -22,18 +23,25 @@
     </view>
     <view class="row-item">
       <text>🎨 课表配色</text>
-      <view class="mut"><switch checked="{{mono}}" bindchange="onMono" color="#c62828" /> {{mono ? '单色(黑白)' : '彩色'}}</view>
+      <view class="mut row-ctl"><text>{{mono ? '单色(黑白)' : '彩色'}}</text><switch checked="{{mono}}" bindchange="onMono" color="#c62828" /></view>
     </view>
     <view class="row-item">
       <text>⏰ 下一节课卡</text>
-      <view class="mut"><switch checked="{{showNext}}" bindchange="onShowNext" color="#c62828" /> {{showNext ? '显示' : '隐藏'}}</view>
+      <view class="mut row-ctl"><text>{{showNext ? '显示' : '隐藏'}}</text><switch checked="{{showNext}}" bindchange="onShowNext" color="#c62828" /></view>
     </view>
     <view class="row-item">
-      <text>⏰ 课前提醒</text>
+      <text>🔔 课前提醒</text>
       <picker mode="selector" range="{{[15,30,45,60]}}" value="{{remindIdx}}" bindchange="onRemind">
         <text class="mut">提前 {{[15,30,45,60][remindIdx]}} 分钟 ▾</text>
       </picker>
     </view>
+  </view>
+
+  <view class="card">
+    <view class="sec-title">本地课表修改</view>
+    <view class="row-item" bindtap="exportData"><text>📤 备份本地修改</text><text class="mut">复制 JSON 到剪贴板</text></view>
+    <view class="row-item" bindtap="importData"><text>📥 恢复本地修改</text><text class="mut">粘贴备份 JSON</text></view>
+    <view class="row-item" bindtap="clearLocalEdits"><text>🧹 清空本地修改</text><text class="mut">还原网站原表</text></view>
   </view>
 
   <view class="card">
@@ -50,16 +58,15 @@
 
   <view class="card">
     <view class="sec-title">数据与其他</view>
-    <view class="row-item" bindtap="refresh"><text>🔄 刷新课表数据</text><text class="mut">{{refreshText}}</text></view>
-    <view class="row-item" bindtap="exportData"><text>📤 导出数据</text><text class="mut">复制 JSON</text></view>
-    <view class="row-item" bindtap="importData"><text>📥 导入数据</text><text class="mut">粘贴 JSON 恢复</text></view>
+    <view class="row-item" bindtap="refresh"><text>🔄 同步课表数据</text><text class="mut">{{refreshText}}</text></view>
     <view class="row-item" bindtap="copySite"><text>🌐 打开网页版（复制链接）</text><text class="mut">FJNU-Nav</text></view>
-    <view class="row-item" bindtap="resetAll"><text>♻️ 恢复默认</text><text class="mut">清空设置与缓存</text></view>
+    <view class="row-item" bindtap="resetAll"><text>♻️ 恢复默认设置</text><text class="mut">保留本地修改</text></view>
   </view>
 
   <view class="card">
     <view class="sec-title">说明</view>
     <view class="mut li">· 数据源：福star导航 schedule-data.json，启动自动同步、离线用缓存</view>
+    <view class="mut li">· 新学期课表发布后自动切换，历史学期课表仍可在课表页左上角学期选择里回看</view>
     <view class="mut li">· 数据仅供参考，以教务处正式通知为准</view>
     <view class="mut li">· 全部数据存本机，不上传任何个人信息</view>
   </view>

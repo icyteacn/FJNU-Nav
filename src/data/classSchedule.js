@@ -416,6 +416,16 @@ export const SEMESTERS = [
   { id: '2027-summer', name: '2027年暑假', type: 'summer_break', start: '2027-07-05', end: '2027-08-29', estimate: true },
 ]
 
+/* ── 按学期分组的课表（多学期切换 + 保留历史课表）─────────────────
+ * 键为 SEMESTERS 里 type === 'term' 的 id；新学期课表发布时，
+ * 把课程按 COURSES 的结构填进对应数组，构建会自动导出 coursesBySemester。
+ * 没填的学期在接口里是空数组（客户端显示「课表尚未发布」），
+ * 已经过去的学期继续保留原数组，客户端可随时切回查看。 */
+export const SEMESTER_COURSES = {
+  '2026-2027-1': COURSES,
+  '2026-2027-2': [],
+}
+
 export function parseLocalDate(s) {
   const [y, m, d] = String(s).split('-').map(Number)
   return new Date(y, (m || 1) - 1, d || 1)

@@ -112,8 +112,11 @@ for (const MP of miniPrograms()) {
 
 // ③ 课表页关键能力样式必须存在（只校验独立课表小程序）
 const scheduleCss = read(path.join(ROOT, 'mp-schedule', 'pages', 'schedule', 'schedule.wxss'))
-for (const k of ['today-col', '.page.dark', '.mono .ccard']) {
+for (const k of ['today-col', '.page.dark', '.mono .ccard', '.now-line', '.nl-t', '.slot', '.term-notice', '.ccard.lv0']) {
   if (!scheduleCss.includes(k)) errors.push(`mp-schedule/pages/schedule/schedule.wxss 缺少关键样式：${k}`)
+}
+if (!/\.nl-t\s*\{[^}]*left:\s*50%[^}]*transform:\s*translate\(-50%,\s*-50%\)/.test(scheduleCss)) {
+  errors.push('mp-schedule 时间轴时间胶囊必须水平+垂直居中（.nl-t left:50% / translate(-50%,-50%)）')
 }
 
 if (errors.length) {

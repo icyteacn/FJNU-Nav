@@ -1,8 +1,15 @@
-/* 文件路径: /fjnu-nav/mp-weixin/pages/about/about.wxss */
-.center { display: flex; flex-direction: column; align-items: center; padding: 40rpx 0; }
-.logo { font-size: 72rpx; }
-.name { font-size: 34rpx; font-weight: 700; margin-top: 12rpx; }
-.row-item { display: flex; align-items: center; justify-content: space-between; padding: 26rpx 0; border-bottom: 1rpx solid #f0f1f5; }
+/* 文件路径: /fjnu-nav/mp-schedule/pages/about/about.wxss */
+.center { display: flex; flex-direction: column; align-items: center; padding: 30rpx 0 24rpx; }
+.logo { font-size: 64rpx; }
+.name { font-size: 34rpx; font-weight: 800; margin-top: 8rpx; }
+.sem-chip { margin-top: 12rpx; font-size: 22rpx; color: #c62828; background: #fff5f5; border-radius: 999rpx; padding: 4rpx 18rpx; }
+.row-item { display: flex; align-items: center; justify-content: space-between; gap: 12rpx; padding: 24rpx 0; border-bottom: 1rpx solid #f0f1f5; font-size: 28rpx; }
 .row-item:last-child { border-bottom: none; }
-.sec-title { font-weight: 600; margin-bottom: 12rpx; }
+.row-ctl { display: flex; align-items: center; gap: 10rpx; }
+.sec-title { font-weight: 700; margin-bottom: 10rpx; }
 .li { line-height: 1.8; }
+
+.page.dark .sem-chip { background: #2a1a1a; color: #ef9a9a; }
+.page.dark .row-item { border-bottom-color: #2e3037; color: #eceef2; }
+.page.dark .row-item .mut { color: #9aa0ab; }
+.page.dark .li { color: #b0b6c0; }

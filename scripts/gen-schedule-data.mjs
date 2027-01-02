@@ -16,7 +16,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
 import { fileURLToPath } from 'node:url'
-import { COURSES, HOLIDAY_MAP, MAJORS, WEEKDAYS, TABLE_ROWS, SINGLE_PERIOD_TIMES, SEMESTERS, getActiveSemester, nextTermAfter, getSemesterStart, getWeekStartDate } from '../src/data/classSchedule.js'
+import { COURSES, HOLIDAY_MAP, MAJORS, WEEKDAYS, TABLE_ROWS, SINGLE_PERIOD_TIMES, SEMESTERS, SEMESTER_COURSES, getActiveSemester, nextTermAfter, getSemesterStart, getWeekStartDate } from '../src/data/classSchedule.js'
 import { SCHEDULE_VERSIONS, audienceMajors } from '../src/data/orientationSchedule.js'
 
 const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -58,7 +58,27 @@ const semesterStart = getSemesterStart(termSem)
 const semesterStartStr = `${semesterStart.getFullYear()}-${String(semesterStart.getMonth() + 1).padStart(2, '0')}-${String(semesterStart.getDate()).padStart(2, '0')}`
 
 // 内容哈希：只对会改变课表表现的字段做 hash（时间戳不参与）
-const contentForHash = JSON.stringify({ courses: COURSES, holidayMap: HOLIDAY_MAP, semesterStart: semesterStartStr })
+function coursesForTermId(id) {
+  if (Object.prototype.hasOwnProperty.call(SEMESTER_COURSES, id)) return SEMESTER_COURSES[id] || []
+  const firstTerm = SEMESTERS.find(s => s.type === 'term')
+  return firstTerm && firstTerm.id === id ? COURSES : []
+}
+const coursesBySemester = Object.fromEntries(
+  SEMESTERS.filter(s => s.type === 'term').map(s => [s.id, coursesForTermId(s.id)])
+)
+let topTerm = termSem
+if (!coursesForTermId(termSem.id).length) {
+  for (let i = SEMESTERS.indexOf(termSem) - 1; i >= 0; i--) {
+    if (SEMESTERS[i].type === 'term' && coursesForTermId(SEMESTERS[i].id).length) { topTerm = SEMESTERS[i]; break }
+  }
+}
+const topCourses = coursesForTermId(topTerm.id)
+const coursesSemesterId = topTerm.id
+
+const contentForHash = JSON.stringify({
+  courses: topCourses, coursesBySemester, coursesSemesterId,
+  holidayMap: HOLIDAY_MAP, semesterStart: semesterStartStr,
+})
 const version = crypto.createHash('sha256').update(contentForHash).digest('hex').slice(0, 10)
 
 const prevFull = readJsonIfExists(FULL_OUT)
@@ -81,12 +101,14 @@ const full = {
   // 直接用本地零点的 Date 对象（new Date('YYYY-MM-DD') 会走 UTC，周一凌晨会少算一周）
   currentWeek: Math.max(1, Math.min(termSem.weeks || 18, Math.floor((Date.now() - semesterStart.getTime()) / (7 * 86400000)) + 1)),
   updatedAt,
-  counts: { courses: COURSES.length, adjustments: Object.values(HOLIDAY_MAP).filter(v => v.overrides).length },
+  counts: { courses: topCourses.length, adjustments: Object.values(HOLIDAY_MAP).filter(v => v.overrides).length },
   majors: MAJORS,
   weekdays: WEEKDAYS,
   tableRows: TABLE_ROWS,
   periodTimes: SINGLE_PERIOD_TIMES,
-  courses: COURSES,
+  courses: topCourses,
+  coursesBySemester,
+  coursesSemesterId,
   holidayMap: HOLIDAY_MAP,
   // 官方日程下发：网站日程助手同一份数据，APK 联网即同步进单日列表
   events: SCHEDULE_VERSIONS.flatMap(v => (v.events || []).filter(e => e && !e.archived && e.date).map(e => ({
@@ -98,7 +120,7 @@ const full = {
 
 // 兼容接口：旧版 1.0 APK 只读 courses / version / updatedAt
 const legacy = {
-  courses: COURSES,
+  courses: topCourses,
   version,
   semester,
   updatedAt: (!unchanged || !prevLegacy) ? updatedAt : prevLegacy.updatedAt,

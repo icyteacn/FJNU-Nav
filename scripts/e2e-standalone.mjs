@@ -244,6 +244,162 @@ async function main() {
       assert(r.onIdx === r.expect, `深链应选中今天（索引 ${r.expect}），实际 ${r.onIdx}`)
     })
 
+    // ───────── 多学期（coursesBySemester）：学期切换 / 未发布空态 / 本地覆盖隔离 / 时间轴居中 ─────────
+    await ok('多学期课程：切到未发布学期显示空课表与提示，切回第一学期课程恢复', async () => {
+      await page.goto(BASE + '/standalone-schedule.html', { waitUntil: 'domcontentloaded' })
+      await page.waitForFunction(() => typeof COURSES_BY_SEMESTER !== 'undefined' && !!COURSES_BY_SEMESTER, null, { timeout: 15000 })
+      const first = await page.evaluate(() => {
+        const keep = COURSES_BY_SEMESTER
+        let legacy = 0
+        try {
+          // 旧数据没有 coursesBySemester：回退顶层 ALL_COURSES 归属第一学期
+          COURSES_BY_SEMESTER = null
+          legacy = baseCourses('cs-master', '2026-2027-1').length
+        } finally { COURSES_BY_SEMESTER = keep }
+        return {
+          legacy,
+          firstCourses: baseCourses('cs-master', '2026-2027-1').length,
+          secondCourses: baseCourses('cs-master', '2026-2027-2').length,
+          pub1: semesterPublished('2026-2027-1'),
+          pub2: semesterPublished('2026-2027-2')
+        }
+      })
+      assert(first.legacy > 0, '旧数据（无 coursesBySemester）应回退顶层 courses 正常显示，实际 ' + first.legacy)
+      assert(first.firstCourses > 0, '第一学期应有课程，实际 ' + first.firstCourses)
+      assert(first.secondCourses === 0, '第二学期未发布应为 0 门，实际 ' + first.secondCourses)
+      assert(first.pub1 === true && first.pub2 === false, '发布状态判断不对：' + JSON.stringify(first))
+      const second = await page.evaluate(() => {
+        onSemesterChange('2026-2027-2')
+        return {
+          termId: state.semesterTermId,
+          week: state.selectedWeek,
+          n: getCoursesForWeek('cs-master', state.selectedWeek).length,
+          tip: document.getElementById('syncTip').textContent,
+          meta: document.getElementById('weekMeta').textContent,
+          weekCap: state.weeksCap
+        }
+      })
+      assert(second.termId === '2026-2027-2', '应切到第二学期，实际 ' + second.termId)
+      assert(second.n === 0, '第二学期未发布不应渲染第一学期课程，实际 ' + second.n + ' 门')
+      assert(second.week >= 1 && second.week <= 18 && second.weekCap === 18, '第二学期周次应在 1-18：' + JSON.stringify(second))
+      assert(/未发布/.test(second.tip), '状态条应提示课表未发布，实际：' + second.tip)
+      assert(/未发布/.test(second.meta), '周信息行应提示课表未发布，实际：' + second.meta)
+      const back = await page.evaluate(() => {
+        const origView = state.viewMode
+        state.viewMode = 'grid'
+        onSemesterChange('2026-2027-1')
+        const anyWeek = [3, 10, 18].some(w => getCoursesForWeek('cs-master', w).length > 0)
+        const tip1 = document.getElementById('syncTip').textContent
+        onSemesterChange('auto')
+        const autoCells = document.querySelectorAll('#tableContainer td').length
+        const autoOk = document.getElementById('tableContainer').style.display !== 'none' && autoCells > 20
+        state.viewMode = origView
+        saveState(); render()
+        return { anyWeek, tip1, autoOk }
+      })
+      assert(back.anyWeek, '切回第一学期后课程应恢复')
+      assert(!/未发布/.test(back.tip1), '第一学期已发布，状态条不应出现未发布：' + back.tip1)
+      assert(back.autoOk, '切回自动后周课表应正常渲染')
+    })
+
+    await ok('本地修改按学期隔离：自建课/删除键不跨学期串用', async () => {
+      const r = await page.evaluate(() => {
+        const backup = {
+          custom: JSON.parse(JSON.stringify(state.customCourses)),
+          deleted: JSON.parse(JSON.stringify(state.deletedCourses)),
+          map: COURSES_BY_SEMESTER,
+          sem: state.semesterId
+        }
+        try {
+          state.customCourses = []
+          state.deletedCourses = []
+          const base1 = baseCourses('cs-master', '2026-2027-1')
+          const src = base1.find(c => c.id === 'TECH-001') || base1[0]
+          const srcId = src.id
+          const w = Math.min(18, Math.max(1, parseInt(String(src.weeks || '1').split(/[-,]/)[0], 10) || 1))
+          // 第二学期临时注入同 id 课程，验证第一学期的删除/自建不会串过去
+          const same = Object.assign({}, src, { name: '隔离同id课', weeks: w + '-' + w, weekday: 1, startPeriod: 1, endPeriod: 2 })
+          COURSES_BY_SEMESTER = Object.assign({}, backup.map, { '2026-2027-2': { 'cs-master': [same] } })
+          onSemesterChange('2026-2027-1')
+          const keyFirst = delKey(srcId)
+          state.deletedCourses.push(keyFirst)
+          const hiddenInFirst = !getCoursesForWeek('cs-master', w).some(c => c.id === srcId)
+          showAddModalForCell(1, 11)
+          document.getElementById('courseName').value = '本地隔离A'
+          document.getElementById('courseWeeks').value = '1-19'
+          document.getElementById('courseEnd').value = '12'
+          saveCourse()
+          const addedA = state.customCourses.find(c => c.name === '本地隔离A')
+          const aShownInFirst = getCoursesForWeek('cs-master', 1).some(c => c.name === '本地隔离A')
+          onSemesterChange('2026-2027-2')
+          const sameShownInSecond = getCoursesForWeek('cs-master', w).some(c => c.id === srcId)
+          const aLeakInSecond = getCoursesForWeek('cs-master', 1).some(c => c.name === '本地隔离A')
+          showAddModalForCell(2, 1)
+          document.getElementById('courseName').value = '本地隔离B'
+          document.getElementById('courseWeeks').value = '1-18'
+          document.getElementById('courseEnd').value = '2'
+          saveCourse()
+          const addedB = state.customCourses.find(c => c.name === '本地隔离B')
+          const bShownInSecond = getCoursesForWeek('cs-master', 1).some(c => c.name === '本地隔离B')
+          state.deletedCourses.push(delKey(srcId))
+          const hiddenInSecond = !getCoursesForWeek('cs-master', w).some(c => c.id === srcId)
+          onSemesterChange('2026-2027-1')
+          state.deletedCourses = state.deletedCourses.filter(k => k !== keyFirst)
+          const aBack = getCoursesForWeek('cs-master', 1).some(c => c.name === '本地隔离A')
+          const bLeakInFirst = [1, 2, w, 18, 19].some(ww => getCoursesForWeek('cs-master', ww).some(c => c.name === '本地隔离B'))
+          const sameBackInFirst = getCoursesForWeek('cs-master', w).some(c => c.id === srcId)
+          return {
+            keyFirst, srcId, hiddenInFirst, aShownInFirst, sameShownInSecond, aLeakInSecond, bShownInSecond,
+            hiddenInSecond, aBack, bLeakInFirst, sameBackInFirst,
+            semA: addedA && addedA.semesterId, semB: addedB && addedB.semesterId, delKeys: state.deletedCourses.slice()
+          }
+        } finally {
+          state.customCourses = backup.custom
+          state.deletedCourses = backup.deleted
+          COURSES_BY_SEMESTER = backup.map
+          state.semesterId = backup.sem
+          try { localStorage.setItem('sche_semester', backup.sem || 'auto') } catch (e) {}
+          applySemester()
+          saveState()
+          render()
+        }
+      })
+      assert(r.keyFirst === r.srcId, '第一学期删除键应沿用旧裸键（兼容旧数据）：' + r.keyFirst + ' / ' + r.srcId)
+      assert(r.hiddenInFirst, '第一学期删除应生效')
+      assert(r.aShownInFirst, '第一学期自建课应显示')
+      assert(r.semA === '2026-2027-1', '第一学期自建课应带 semesterId=2026-2027-1，实际 ' + r.semA)
+      assert(r.semB === '2026-2027-2', '第二学期自建课应带 semesterId=2026-2027-2，实际 ' + r.semB)
+      assert(r.sameShownInSecond, '第一学期的删除键不应误伤第二学期同 id 课程')
+      assert(!r.aLeakInSecond, '第一学期自建课不应串到第二学期')
+      assert(r.bShownInSecond, '第二学期自建课应正常显示')
+      assert(r.hiddenInSecond, '第二学期删除同 id 课程应只在第二学期生效')
+      assert(r.aBack, '切回第一学期后自建课 A 应仍在')
+      assert(!r.bLeakInFirst, '第二学期自建课不应串到第一学期')
+      assert(r.sameBackInFirst, '第二学期删除键不应误伤第一学期同 id 课程')
+      assert(r.delKeys.some(k => k === '2026-2027-2|' + r.srcId), '第二学期应使用带学期前缀的删除键，实际：' + JSON.stringify(r.delKeys))
+    })
+
+    await ok('时间轴胶囊水平居中于今日列（left:50% + translate(-50%,-50%)）', async () => {
+      const info = await page.evaluate(() => {
+        let found = null
+        for (const sheet of Array.from(document.styleSheets)) {
+          let rules
+          try { rules = sheet.cssRules } catch (e) { continue }
+          for (const r of Array.from(rules || [])) {
+            if (r.selectorText === '.time-label' && r.style && r.style.left === '50%') {
+              found = { transform: r.style.transform || '', left: r.style.left }
+            }
+          }
+        }
+        const el = document.getElementById('timeLineLabel')
+        const tl = document.getElementById('timeLine')
+        return { found, hasLabel: !!el, inLine: !!(el && tl && el.parentElement === tl) }
+      })
+      assert(info.hasLabel && info.inLine, '时间标签应是 #timeLine 内的胶囊')
+      assert(info.found, '缺少 .time-label{left:50%} 规则（时间胶囊未居中）')
+      assert(/translate\(-50%,\s*-50%\)/.test(info.found.transform), '时间胶囊应按自身宽高回退 50% 居中：' + info.found.transform)
+    })
+
     // ───────── 远程课表下发：改课表不需要发新版 APK ─────────
     // 拦截线上数据地址，下发一份「删掉当代科技 + 加一门标记课」的课表，
     // 页面必须采用它（而不是包内内置数据）—— 这直接证明线上改数据即生效。
@@ -251,9 +407,19 @@ async function main() {
       const payload = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/schedule-data.json'), 'utf8'))
       const target = payload.courses.find((c) => c.id === 'TECH-001') || payload.courses[0]
       const mark = '远程下发验证课'
+      const markCourse = { ...target, id: 'REMOTE-TEST-1', name: mark }
+      const semId = payload.coursesSemesterId || '2026-2027-1'
+      const startWeek = parseInt((String(target.weeks || '1').match(/\d+/) || ['1'])[0], 10) || 1
       payload.courses = payload.courses
         .filter((c) => c.id !== 'TECH-001')
-        .concat([{ ...target, id: 'REMOTE-TEST-1', name: mark }])
+        .concat([markCourse])
+      // 新数据同时带 coursesBySemester：远程下发必须同步更新 map，页面以 map 为各学期数据源
+      if (payload.coursesBySemester && Array.isArray(payload.coursesBySemester[semId])) {
+        payload.coursesBySemester[semId] = payload.coursesBySemester[semId]
+          .filter((c) => c.id !== 'TECH-001')
+          .concat([markCourse])
+      }
+      payload.coursesSemesterId = semId
 
       const pattern = '**/FJNU-Nav/data/schedule-data.json*'
       await page.route(pattern, (route) => route.fulfill({
@@ -264,12 +430,26 @@ async function main() {
       try {
         await page.goto(BASE + '/standalone-schedule.html', { waitUntil: 'domcontentloaded' })
         await page.waitForTimeout(2500)
-        const got = await page.evaluate((m) => {
+        const got = await page.evaluate(({ m, sid, tid, w }) => {
           const dump = typeof ALL_COURSES !== 'undefined' ? JSON.stringify(ALL_COURSES) : ''
-          return { hasMark: dump.includes(m), hasTech: dump.includes('TECH-001') }
-        }, mark)
+          let mapDump = ''
+          try { mapDump = JSON.stringify(semesterCourseMap(sid)) } catch (e) {}
+          onSemesterChange(sid)
+          const list = getCoursesForWeek('cs-master', w)
+          const hasMarkInList = list.some(c => c.name === m)
+          const hasTechInList = list.some(c => c.id === tid)
+          onSemesterChange('auto')
+          return {
+            hasMark: dump.includes(m), hasTech: dump.includes(tid),
+            mapHasMark: mapDump.includes(m), mapHasTech: mapDump.includes(tid),
+            hasMarkInList, hasTechInList
+          }
+        }, { m: mark, sid: semId, tid: 'TECH-001', w: startWeek })
         assert(got.hasMark, '页面没有采用线上下发的课表（仍在用包内内置数据）')
         assert(!got.hasTech, '页面仍在显示已被线上数据删除的 TECH-001（当代科技）')
+        assert(got.mapHasMark && !got.mapHasTech, '远程 coursesBySemester 未按新数据更新')
+        assert(got.hasMarkInList, '远程标记课未进入第一学期周课表（第 ' + startWeek + ' 周）')
+        assert(!got.hasTechInList, '远程已删除的 TECH-001 仍出现在第一学期周课表（第 ' + startWeek + ' 周）')
       } finally {
         await page.unroute(pattern)
       }

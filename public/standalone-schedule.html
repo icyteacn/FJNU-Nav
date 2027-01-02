@@ -274,7 +274,8 @@
     .moved-loc{font-size:9px;font-weight:600;color:#7c3aed;background:#ede9fe;padding:2px 6px;border-radius:3px}
     .time-line{position:absolute;height:2px;background:#ef4444;z-index:10;pointer-events:none}
     .time-line::before{content:'';position:absolute;left:-5px;top:-4px;width:10px;height:10px;background:#ef4444;border-radius:50%}
-    .time-label{position:absolute;right:0;top:50%;transform:translateY(-50%);background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:2px 6px;border-radius:4px 0 0 4px;white-space:nowrap}
+    /* 时间胶囊水平居中于今日列（射线两端对称） */
+    .time-label{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:#ef4444;color:#fff;font-size:10px;font-weight:700;padding:1px 7px;border-radius:999px;white-space:nowrap;box-shadow:0 1px 3px rgba(0,0,0,.28);line-height:1.35}
 
     /* 底部栏 */
     .bottom-bar{background:var(--card);border-top:1px solid var(--border);display:flex;justify-content:space-around;padding:8px 0 calc(8px + var(--safe-bottom));flex-shrink:0}
@@ -410,7 +411,7 @@
       .holiday-empty-icon{font-size:24px}
       .holiday-empty-text{font-size:12px}
       .time-line::before{width:8px;height:8px;left:-4px;top:-3px}
-      .time-label{font-size:9px;padding:1px 4px;border-radius:3px 0 0 3px}
+      .time-label{font-size:9px;padding:1px 6px;border-radius:999px}
     }
     .menu-group{padding:10px 16px 4px;font-size:11px;font-weight:700;color:var(--text-sub);letter-spacing:1px;background:var(--page)}
     .week-nav-meta{font-size:11px;color:var(--text-sub);margin-top:2px}
@@ -1088,7 +1089,8 @@ let state = {
   selectedMajor:'cs-master',selectedWeek:1,colorMode:'color',fontSize:1,
   filterType:'all',customCourses:[],deletedCourses:[],dayOverrides:{},
   semesterStart:parseLocalDate('2026-08-31'),mode:'native',remoteEvents:[],
-  viewMode:'grid',listDay:1,showNextCard:true,semesterId:'auto',weeksCap:19
+  viewMode:'grid',listDay:1,showNextCard:true,semesterId:'auto',weeksCap:19,
+  semesterTermId:'2026-2027-1',semesterTermName:''
 };
 
 /* 学期注册表（与 src/data/classSchedule.js 同源；远程 schedule-data.json 的
@@ -1115,16 +1117,44 @@ function currentSem(){
   }
   return autoSemester();
 }
+/* ===== 多学期数据（与 schedule-data.json 的 coursesBySemester 对齐）=====
+   COURSES_BY_SEMESTER：{ semId: { major: [courses] } }；为 null 表示旧数据/内置单集，
+   顶层 ALL_COURSES 只归属 LEGACY_SEM_ID 学期；其他学期一律视为「未发布」。 */
+let COURSES_BY_SEMESTER=null;
+let LEGACY_SEM_ID='2026-2027-1';
+/** 某学期预览对应的教学学期（假期 → 下一个/上一个教学学期） */
+function previewTermOf(sem){
+  if(sem&&sem.type==='term')return sem;
+  const i=SEMESTERS.indexOf(sem);let term=null;
+  for(let k=i+1;k<SEMESTERS.length;k++){if(SEMESTERS[k].type==='term'){term=SEMESTERS[k];break}}
+  if(!term)for(let k=SEMESTERS.length-1;k>=0;k--){if(SEMESTERS[k].type==='term'){term=SEMESTERS[k];break}}
+  return term||sem;
+}
+/** 按学期取 { major: [courses] }；没有发布数据的学期返回 {} */
+function semesterCourseMap(termId){
+  const id=termId||state.semesterTermId||LEGACY_SEM_ID;
+  if(COURSES_BY_SEMESTER){
+    if(Object.prototype.hasOwnProperty.call(COURSES_BY_SEMESTER,id))return COURSES_BY_SEMESTER[id]||{};
+    return id===LEGACY_SEM_ID?ALL_COURSES:{};
+  }
+  return id===LEGACY_SEM_ID?ALL_COURSES:{};
+}
+/** 当前显示学期的某专业课程（切学期/历史/假期预览/未发布统一走这里） */
+function baseCourses(major,termId){
+  const m=semesterCourseMap(termId);
+  return m[major]||[];
+}
+/** 该教学学期是否有已发布课程（用来区分「未发布」与「本周无课」） */
+function semesterPublished(termId){
+  const m=semesterCourseMap(termId);
+  return Object.keys(m).some(k=>(m[k]||[]).length>0);
+}
 /** 应用学期：term → 起点+周数上限切换到该学期；假期 → 预览下一教学学期并显示倒计时条 */
 function applySemester(){
   const sem=currentSem();
-  let term=sem;
-  if(sem.type!=='term'){
-    const i=SEMESTERS.indexOf(sem);term=null;
-    for(let k=i+1;k<SEMESTERS.length;k++){if(SEMESTERS[k].type==='term'){term=SEMESTERS[k];break}}
-    if(!term)for(let k=SEMESTERS.length-1;k>=0;k--){if(SEMESTERS[k].type==='term'){term=SEMESTERS[k];break}}
-    if(!term)term=sem;
-  }
+  const term=previewTermOf(sem)||sem;
+  state.semesterTermId=term.id;
+  state.semesterTermName=term.name||'';
   state.semesterStart=parseLocalDate(term.start);
   state.weeksCap=term.weeks||18;
   if(state.selectedWeek>state.weeksCap)state.selectedWeek=state.weeksCap;
@@ -1154,11 +1184,22 @@ function renderSemesterBar(){syncSemMenu()}
 function showSemModal(){
   closeMoreMenu();
   const auto=autoSemester();
-  const items=[{id:'auto',name:'🧭 自动',sub:'跟随当前日期 · 现为 '+auto.name}]
+  const now=new Date();
+  const termTag=s=>{
+    if(!s||s.type!=='term')return '';
+    let tag='';
+    if(now>=semEnd(s))tag=' · 历史';
+    else if(now<parseLocalDate(s.start))tag=' · 未开学';
+    else tag=' · 当前';
+    if(!semesterPublished(s.id))tag+=' · 课表未发布';
+    return tag;
+  };
+  const autoSub='跟随当前日期 · 现为 '+auto.name+(auto.type==='term'&&!semesterPublished(auto.id)?'（课表未发布）':'');
+  const items=[{id:'auto',name:'🧭 自动',sub:autoSub}]
     .concat(SEMESTERS.map(s=>({
       id:s.id,
       name:(s.type==='term'?'📗':s.type==='winter_break'?'❄️':'☀️')+' '+s.name,
-      sub:semRangeText(s)
+      sub:semRangeText(s)+termTag(s)
     })));
   document.getElementById('semList').innerHTML=items.map(o=>'<li class="major-item '+(o.id===state.semesterId?'selected':'')+'" onclick="pickSemester(\''+o.id+'\')"><span class="name">'+o.name+(o.sub?'<span class="sem-sub">'+o.sub+'</span>':'')+'</span><span class="check">✓</span></li>').join('');
   document.getElementById('semModal').classList.add('show');
@@ -1229,19 +1270,27 @@ function isInWeeks(weeksStr,week){
   }
   return false;
 }
+/* 本地覆盖层按学期隔离：旧数据（无 semesterId 的自定义课 / 裸删除键）只在 LEGACY_SEM_ID 学期生效；
+   非 legacy 学期的删除键自动加 'semId|' 前缀，避免删第一学期的课误伤第二学期同 id 课程。 */
+function courseSemesterOf(c){return (c&&c.semesterId)||LEGACY_SEM_ID}
+function currentSemId(){return state.semesterTermId||LEGACY_SEM_ID}
+function delKey(key){const sem=currentSemId();return sem===LEGACY_SEM_ID?key:sem+'|'+key}
+function hasDeleted(key){return state.deletedCourses.includes(delKey(key))}
 function getCoursesForWeek(major,week){
+  const semId=currentSemId();
   // 「整学期」编辑会屏蔽原课；「仅本周」编辑以周覆盖形式叠加
-  const editedIds=new Set(state.customCourses.filter(c=>c._editId&&!c._weekScope).map(c=>c._editId));
-  const base=(ALL_COURSES[major]||[])
+  const editedIds=new Set(state.customCourses.filter(c=>courseSemesterOf(c)===semId&&c._editId&&!c._weekScope).map(c=>c._editId));
+  const base=baseCourses(major)
     .filter(c=>!editedIds.has(c.id))
-    .filter(c=>!state.deletedCourses.includes(c.id)&&!state.deletedCourses.includes(c.id+'_wk'+week));
+    .filter(c=>!hasDeleted(c.id)&&!hasDeleted(c.id+'_wk'+week));
   // 自定义课程同样吃删除记录（整课删 / 周删 / 编辑变体联动），否则新增的课永远删不掉
   let custom=state.customCourses.filter(c=>{
+    if(courseSemesterOf(c)!==semId)return false;
     if(c.major!==major||!isInWeeks(c.weeks,week))return false;
-    if(state.deletedCourses.includes(c.id))return false;
-    if(c._editId&&state.deletedCourses.includes(c._editId))return false;
-    if(c._editId&&c._weekScope&&state.deletedCourses.includes(c._editId+'_wk'+c._weekScope))return false;
-    if(!c._weekScope&&state.deletedCourses.includes(c.id+'_wk'+week))return false;
+    if(hasDeleted(c.id))return false;
+    if(c._editId&&hasDeleted(c._editId))return false;
+    if(c._editId&&c._weekScope&&hasDeleted(c._editId+'_wk'+c._weekScope))return false;
+    if(!c._weekScope&&hasDeleted(c.id+'_wk'+week))return false;
     return true;
   });
   const weekOv=custom.filter(c=>c._editId&&c._weekScope===week);
@@ -1305,50 +1354,38 @@ function updateTimeLine(){
   const label=document.getElementById('timeLineLabel');
   if(!el||!label)return;
   const now=new Date();const h=now.getHours(),m=now.getMinutes();const t=h*60+m;
+  // 08:00（第一节前）之前、22:00（末节结束）之后隐藏
   if(t<500||t>=1320||!isTodayColumn()){el.style.display='none';return}
-  el.style.display='';
-  label.textContent=h+':'+String(m).padStart(2,'0');
   const table=document.getElementById('scheduleTable');
   const wrapper=document.getElementById('tableWrapper');
-  if(!table||!wrapper)return;
+  if(!table||!wrapper){el.style.display='none';return}
   const thead=table.querySelector('thead');
-  if(!thead)return;
-  const headerBottom=thead.getBoundingClientRect().bottom-wrapper.getBoundingClientRect().top;
+  const todayIdx=getTodayIndex();
+  const cols=table.querySelectorAll('.weekday-col');
+  if(!thead||todayIdx<0||!cols[todayIdx]){el.style.display='none';return}
+  const wrapTop=wrapper.getBoundingClientRect().top;
+  el.style.display='';
+  label.textContent=h+':'+String(m).padStart(2,'0');
+  // 射线仅横跨今日列（居中于该列）
+  el.style.left=cols[todayIdx].offsetLeft+'px';
+  el.style.width=cols[todayIdx].offsetWidth+'px';
   for(const b of PERIOD_BOUNDS){
     if(t>=b.start&&t<b.end){
       const tr=table.querySelector('tr[data-period="'+b.row+'"]');
-      if(!tr)return;
-      const trTop=tr.getBoundingClientRect().top-wrapper.getBoundingClientRect().top;
+      if(!tr){el.style.display='none';return}
+      const trTop=tr.getBoundingClientRect().top-wrapTop;
       const trH=tr.offsetHeight;
       const progress=(t-b.start)/(b.end-b.start);
       el.style.top=(trTop+progress*trH)+'px';
-      const periodCol=table.querySelector('.period-col');
-      const todayIdx=getTodayIndex();
-      if(periodCol&&todayIdx>=0){
-        const cols=table.querySelectorAll('.weekday-col');
-        if(cols[todayIdx]){
-          el.style.left=cols[todayIdx].offsetLeft+'px';
-          el.style.width=cols[todayIdx].offsetWidth+'px';
-        }
-      }
       return;
     }
   }
   for(let i=PERIOD_BOUNDS.length-1;i>=0;i--){
     if(t>=PERIOD_BOUNDS[i].end){
       const tr=table.querySelector('tr[data-period="'+PERIOD_BOUNDS[i].row+'"]');
-      if(!tr)return;
-      const trTop=tr.getBoundingClientRect().top-wrapper.getBoundingClientRect().top;
+      if(!tr){el.style.display='none';return}
+      const trTop=tr.getBoundingClientRect().top-wrapTop;
       el.style.top=(trTop+tr.offsetHeight)+'px';
-      const periodCol=table.querySelector('.period-col');
-      const todayIdx=getTodayIndex();
-      if(periodCol&&todayIdx>=0){
-        const cols=table.querySelectorAll('.weekday-col');
-        if(cols[todayIdx]){
-          el.style.left=cols[todayIdx].offsetLeft+'px';
-          el.style.width=cols[todayIdx].offsetWidth+'px';
-        }
-      }
       return;
     }
   }
@@ -1510,7 +1547,7 @@ function renderWeekNav(){
         const free=Math.max(0,84-Object.keys(perDay).length);
         meta.textContent=rng+' · '+names.size+'门课'+list.length+'次'+secs+'节 · '+days.size+'天有课 · 空档'+free+'节';
       }else{
-        meta.textContent=rng+' · 本周无课';
+        meta.textContent=rng+' · '+(!semesterPublished(state.semesterTermId)?'本学期课表尚未发布':'本周无课');
       }
     }catch(e){meta.textContent=''}
   }
@@ -1573,9 +1610,9 @@ function renderTable(){
       // 检查是否有调入课程（从其他日期调来）
       let incoming=null;
       // 调入源课程要在全量课表里找：目标周可能已超出源课程的周次范围（如第8周的课调到第12周）
-      const pool=(ALL_COURSES[state.selectedMajor]||[])
-        .concat(state.customCourses.filter(x=>x.major===state.selectedMajor))
-        .filter(x=>!state.deletedCourses.includes(x.id));
+      const pool=baseCourses(state.selectedMajor)
+        .concat(state.customCourses.filter(x=>x.major===state.selectedMajor&&courseSemesterOf(x)===currentSemId()))
+        .filter(x=>!hasDeleted(x.id));
       for(const a of getAllAdjustments()){
         if(a.destDate!==ds||!a.destPeriods)continue;
         if(row.period<a.destPeriods[0]||row.period>a.destPeriods.at(-1))continue;
@@ -1662,9 +1699,9 @@ function getDayCourses(week,weekday){
   if(dt&&dt.type==='holiday')return{ds:ds,holiday:dt,list:[]};
   const eff=(dt&&dt.type==='makeup')?dt.scheduleWeekday:weekday;
   const weekCourses=getCoursesForWeek(state.selectedMajor,week).filter(matchFilter);
-  const pool=(ALL_COURSES[state.selectedMajor]||[])
-    .concat(state.customCourses.filter(x=>x.major===state.selectedMajor))
-    .filter(x=>!state.deletedCourses.includes(x.id))
+  const pool=baseCourses(state.selectedMajor)
+    .concat(state.customCourses.filter(x=>x.major===state.selectedMajor&&courseSemesterOf(x)===currentSemId()))
+    .filter(x=>!hasDeleted(x.id))
     .filter(matchFilter);
   const list=[];
   weekCourses.filter(c=>c.weekday===eff).forEach(c=>{
@@ -2529,10 +2566,10 @@ function deleteCourseFromDetail(){
   },scope=>{
     burstParticles(lastClickXY.x || innerWidth / 2, lastClickXY.y || innerHeight * 0.42, '#f87171'); // 删除粒子消散
     if(scope==='week'){
-      state.deletedCourses.push(currentCourseId+'_wk'+state.selectedWeek);
+      state.deletedCourses.push(delKey(currentCourseId+'_wk'+state.selectedWeek));
       showToast('仅删除第'+state.selectedWeek+'周');
     }else{
-      state.deletedCourses.push(currentCourseId);
+      state.deletedCourses.push(delKey(currentCourseId));
       showToast('课程已删除');
     }
     saveState();closeDetailModal();render();
@@ -2586,7 +2623,7 @@ function saveCourse(){
     category:document.getElementById('courseCategory').value,
     credits:parseFloat(document.getElementById('courseCredits').value)||0,
     hours:0,color:MAJORS.find(m=>m.key===state.selectedMajor)?.color||'#666',
-    major:state.selectedMajor
+    major:state.selectedMajor,semesterId:currentSemId()
   };
   if(course.endPeriod<course.startPeriod){showToast('结束节次不能小于开始节次');return}
   if(editingCourseId){
@@ -2597,11 +2634,11 @@ function saveCourse(){
     course.id=editingCourseId;
     if(scope==='week'){
       const payload=Object.assign({},course,{_editId:editingCourseId,_weekScope:week,_id:'wk_'+editingCourseId+'_'+week});
-      const idx=state.customCourses.findIndex(x=>x._editId===editingCourseId&&x._weekScope===week);
+      const idx=state.customCourses.findIndex(x=>courseSemesterOf(x)===course.semesterId&&x._editId===editingCourseId&&x._weekScope===week);
       if(idx>=0)state.customCourses[idx]=payload;else state.customCourses.push(payload);
       showToast('仅第'+week+'周已修改');
     }else{
-      const idx=state.customCourses.findIndex(x=>x._editId===editingCourseId&&!x._weekScope);
+      const idx=state.customCourses.findIndex(x=>courseSemesterOf(x)===course.semesterId&&x._editId===editingCourseId&&!x._weekScope);
       if(idx>=0)state.customCourses[idx]=Object.assign({},course,{_editId:editingCourseId});
       else state.customCourses.push(Object.assign({},course,{_editId:editingCourseId}));
       showToast('整学期已修改');
@@ -3112,14 +3149,30 @@ function copySuggest(){
 function openIssue(){ /* 已移除：改为站内暂存自动补交，不再跳转 GitHub */ }
 
 // ==================== 数据接口：在线 → 包内 → 缓存 → 内置 ====================
-const APP_VERSION='1.3.24'; // 与 package.json 的 apkVersion 保持一致（版本单一事实来源）
+const APP_VERSION='1.3.25'; // 与 package.json 的 apkVersion 保持一致（版本单一事实来源）
 const API_REMOTE='https://icyteacn.github.io/FJNU-Nav/data/schedule-data.json';
 
+function groupCoursesByMajor(list){
+  const byMajor={};
+  (Array.isArray(list)?list:[]).forEach(c=>{
+    if(!c||!c.major)return;
+    if(!byMajor[c.major])byMajor[c.major]=[];
+    byMajor[c.major].push(c);
+  });
+  return byMajor;
+}
 function applyRemoteData(d){
   if(d&&Array.isArray(d.courses)&&d.courses.length){
-    const byMajor={};
-    d.courses.forEach(c=>{if(!byMajor[c.major])byMajor[c.major]=[];byMajor[c.major].push(c)});
+    const byMajor=groupCoursesByMajor(d.courses);
     Object.keys(byMajor).forEach(m=>{ALL_COURSES[m]=byMajor[m]});
+  }
+  // 多学期课程：{ semId: [courses] } → { semId: { major: [courses] } }；没有该字段的旧数据回退单集合
+  if(d&&d.coursesBySemester&&typeof d.coursesBySemester==='object'){
+    const next={};
+    Object.keys(d.coursesBySemester).forEach(k=>{next[k]=groupCoursesByMajor(d.coursesBySemester[k])});
+    COURSES_BY_SEMESTER=next;
+  }else if(d&&Array.isArray(d.courses)&&d.courses.length){
+    COURSES_BY_SEMESTER=null;
   }
   if(d&&d.holidayMap&&typeof d.holidayMap==='object'){
     Object.keys(HOLIDAY_MAP).forEach(k=>delete HOLIDAY_MAP[k]);
@@ -3130,6 +3183,9 @@ function applyRemoteData(d){
   if(d&&Array.isArray(d.semesters)&&d.semesters.length&&d.semesters.every(s=>s&&s.id&&s.name&&s.type&&s.start)){
     SEMESTERS=d.semesters;
   }
+  // 顶层 courses / 内置课表归属的学期（旧数据无 coursesSemesterId 时取第一个教学学期）
+  if(d&&d.coursesSemesterId)LEGACY_SEM_ID=d.coursesSemesterId;
+  else if(d&&Array.isArray(d.semesters)&&d.semesters.length){const ft=d.semesters.find(s=>s&&s.type==='term');if(ft)LEGACY_SEM_ID=ft.id}
   applySemester();
   // 新学期换专业列表时跟着站点走（字段齐全才采信）；原选中专业不存在时回落第一项
   if(d&&Array.isArray(d.majors)&&d.majors.length&&d.majors.every(m=>m&&m.key&&m.short)){
@@ -3142,11 +3198,18 @@ function applyRemoteData(d){
   if(d&&d.updatedAt)localStorage.setItem('sche_last_update',d.updatedAt);
   try{localStorage.setItem('sche_data_cache',JSON.stringify(d))}catch(e){}
 }
+function validSchedulePayload(d){
+  if(!d||typeof d!=='object')return false;
+  if(Array.isArray(d.courses)&&d.courses.length>0)return true;
+  const m=d.coursesBySemester;
+  if(m&&typeof m==='object')return Object.keys(m).some(k=>Array.isArray(m[k])&&m[k].length>0);
+  return false;
+}
 async function fetchJson(url){
   const r=await fetch(url+(url.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
   if(!r.ok)throw new Error('HTTP '+r.status);
   const d=await r.json();
-  if(!d||!Array.isArray(d.courses)||!d.courses.length)throw new Error('empty payload');
+  if(!validSchedulePayload(d))throw new Error('empty payload');
   return d;
 }
 /** 四级回退：站点绝对地址（在线最新）→ 包内接口 → localStorage 缓存 → 内置数据 */
@@ -3156,7 +3219,7 @@ async function loadScheduleData(){
   }
   try{
     const c=JSON.parse(localStorage.getItem('sche_data_cache')||'null');
-    if(c&&c.courses&&c.courses.length){applyRemoteData(c);return{ok:true,source:'cache',data:c}}
+    if(c&&validSchedulePayload(c)){applyRemoteData(c);return{ok:true,source:'cache',data:c}}
   }catch(e){}
   return{ok:false,source:'builtin',data:null};
 }
@@ -3179,9 +3242,21 @@ function updateSyncTip(r){lastSyncResult=r;renderSyncTip()}
 function renderSyncTip(){
   const el=document.getElementById('syncTip');if(!el)return;
   const sem=currentSem();
+  const term=previewTermOf(sem)||sem;
+  const now=new Date();
+  const published=semesterPublished(term.id);
   if(sem.type!=='term'){
     const days=Math.max(0,Math.ceil((state.semesterStart.getTime()-Date.now())/864e5));
-    el.textContent='🏖 '+sem.name+'中 · 距开学约 '+days+' 天';return;
+    el.textContent='🏖 '+sem.name+'中 · 距开学约 '+days+' 天'+(published?'':' · 新学期课表未发布');return;
+  }
+  if(!published){
+    el.textContent='📭 '+term.name+' 课表尚未发布 · 可在菜单切换其他学期';return;
+  }
+  if(now>=semEnd(term)){
+    el.textContent='📖 历史学期课表 · 可在菜单切回「自动」';return;
+  }
+  if(now<parseLocalDate(term.start)){
+    el.textContent='⏳ '+term.name+' 尚未开学 · 正在预览第 1 周';return;
   }
   if(!lastSyncResult||lastSyncResult.source==='remote'){el.textContent='';return}
   el.textContent=lastSyncResult.source==='cache'?'离线 · 上次缓存课表':'离线 · 内置课表';
@@ -3418,10 +3493,47 @@ function maybeShowMpQrNotice(){
   }catch(e){}
 }
 
+/* ===== 跨天/跨周自动跟随（页面常驻不重启也生效）=====
+   - 日期变化至少重绘今日列与时间轴；
+   - 「自动」学期模式下，自动周次上下文（学期/假期/周次）变化时回到当前周，
+     同一周内手动翻周保持不变（与小程序逻辑一致）。 */
+let lastSeenDay='';
+let lastAutoKey='';
+function autoWeekKey(){
+  const sem=currentSem();
+  const term=previewTermOf(sem)||sem;
+  let w=1;
+  if(sem.type==='term'&&term){
+    const now=new Date();
+    const day=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+    const raw=Math.floor((day-parseLocalDate(term.start))/(7*864e5))+1;
+    w=Math.max(1,Math.min(term.weeks||18,raw));
+  }
+  return (sem.id||'')+'|'+(term?term.id:'')+'|'+w;
+}
+function checkDayRollover(){
+  const todayStr=getDateStr(new Date());
+  if(!lastSeenDay){lastSeenDay=todayStr;lastAutoKey=autoWeekKey();return}
+  if(todayStr===lastSeenDay)return;
+  lastSeenDay=todayStr;
+  const key=autoWeekKey();
+  const changed=key!==lastAutoKey;
+  lastAutoKey=key;
+  if(state.semesterId==='auto'&&changed){
+    applySemester();
+    state.selectedWeek=currentSem().type==='term'?getCurrentWeek():1;
+  }else{
+    applySemester();
+  }
+  saveState();
+  render();
+}
 function init(){
   loadState();
   applyTheme();
   applySemester();
+  lastSeenDay=getDateStr(new Date());
+  lastAutoKey=autoWeekKey();
   state.selectedWeek=getCurrentWeek();
   saveState();
   render();
@@ -3430,10 +3542,12 @@ function init(){
   loadScheduleData().then(r=>{
     updateSyncTip(r);
     if(r.ok){state.selectedWeek=getCurrentWeek();saveState()}
+    lastSeenDay=getDateStr(new Date());
+    lastAutoKey=autoWeekKey();
     render();
   });
   applyDeepLink(); // 深链：?view=today|next|week
-  setInterval(updateTimeLine,30000);
+  setInterval(function(){checkDayRollover();updateTimeLine()},30000);
   updateTimeLine();
   setInterval(tickNextCountdown,1000); // 倒计时每秒刷新
   setInterval(pushNotifyData,30000); // 上课/下课状态跨边界时及时同步给原生通知（内容没变不写盘）

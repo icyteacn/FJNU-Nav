@@ -11,6 +11,8 @@ const CACHE_T = 'fjnu_schedule_cache_time';
 
 let _data = null;
 let _source = '';
+let _fetchedAt = 0;
+const TTL = 5 * 60 * 1000; // 5 分钟：超过后 onShow 会重新拉取，避免一直吃旧内存数据
 
 function req(url, timeout = 12000) {
   return new Promise((resolve, reject) => {
@@ -24,7 +26,7 @@ function req(url, timeout = 12000) {
 
 /** 多源拉取；全部失败回退缓存。返回 {data, source} */
 async function fetchSchedule(force = false) {
-  if (_data && !force) return { data: _data, source: _source };
+  if (_data && !force && _fetchedAt && Date.now() - _fetchedAt < TTL) return { data: _data, source: _source };
   if (!_data) {
     const cached = wx.getStorageSync(CACHE_KEY);
     if (cached) { _data = cached; _source = 'cache'; }
@@ -33,7 +35,7 @@ async function fetchSchedule(force = false) {
     try {
       const j = await req(url + '?t=' + Date.now());
       if (j && j.courses && j.courses.length) {
-        _data = j; _source = 'live';
+        _data = j; _source = 'live'; _fetchedAt = Date.now();
         wx.setStorageSync(CACHE_KEY, j);
         wx.setStorageSync(CACHE_T, Date.now());
         return { data: j, source: 'live' };

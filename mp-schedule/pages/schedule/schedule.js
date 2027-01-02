@@ -76,9 +76,10 @@ Page({
     const semIdx = wx.getStorageSync('fjnu_sem_idx') || 0;
     const sem = (data.semesters || [])[semIdx];
     const semesterStart = sem && sem.type === 'term' ? sem.start : data.semesterStart;
-    // 默认学期用服务端 currentWeek；自选其它学期按其 start 重新计算
-    const week = Math.max(1, Math.min(25,
-      sem && semIdx > 0 ? S.currentWeek(semesterStart) : (data.currentWeek || S.currentWeek(semesterStart))));
+    // 周次一律本地按 semesterStart 计算：远程 currentWeek 是构建时快照，会过期
+    // （曾导致打开小程序停在旧数据里的第 13 周）
+    const curWeek = Math.min(25, Math.max(1, S.currentWeek(semesterStart)));
+    const week = this._manualWeek ? Math.min(25, Math.max(1, this.data.week || curWeek)) : curWeek;
     const mIdx = Math.min(majorIdx, Math.max(0, (data.majors || []).length - 1));
     this.setData({
       majors: data.majors || [], majorIdx: mIdx, week, semIdx,
@@ -88,12 +89,21 @@ Page({
       semesters: (data.semesters || []).map((s, i) => ({ name: s.name || s.title || `学期${i + 1}`, i })),
     });
     this.apply();
-    // 网站更新实时生效：后台静默拉新，版本变了就重渲染
+    // 网站更新实时生效：后台静默拉新，内容版本变了就重渲染
     if (!force) {
       fetchSchedule(true).then(r => {
-        if (r.data && r.data.updatedAt !== (this._data || {}).updatedAt) {
+        const oldV = (this._data || {}).version || (this._data || {}).updatedAt;
+        const newV = (r.data || {}).version || (r.data || {}).updatedAt;
+        if (r.data && newV !== oldV) {
           this._data = r.data;
-          this.setData({ source: r.source, cacheT: cacheTime() });
+          const patch = { source: r.source, cacheT: cacheTime() };
+          if (!this._manualWeek) {
+            const sem = ((r.data.semesters || [])[this.data.semIdx]) || {};
+            const sStart = sem.type === 'term' ? sem.start : r.data.semesterStart;
+            patch.semesterStart = sStart;
+            patch.week = Math.min(25, Math.max(1, S.currentWeek(sStart)));
+          }
+          this.setData(patch);
           this.apply();
         }
       });
@@ -353,6 +363,7 @@ Page({
     const semIdx = +e.detail.value;
     const sem = ((this._data || {}).semesters || [])[semIdx] || {};
     wx.setStorageSync('fjnu_sem_idx', semIdx);
+    this._manualWeek = false;
     const semesterStart = sem.type === 'term' ? sem.start : (this._data || {}).semesterStart;
     this.setData({ semIdx, semesterStart });
     if (sem.type === 'term') {
@@ -378,6 +389,7 @@ Page({
     }
   },
   shiftWeek(n) {
+    this._manualWeek = true;
     const week = Math.min(25, Math.max(1, this.data.week + n));
     this.setData({ week });
     this.apply();
